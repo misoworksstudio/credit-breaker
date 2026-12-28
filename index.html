@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<!-- PC ブラウザ版のページ(2026-12-28 ユーザー)。tools/build_pc_web.py が build/pc_web に書き出す。
+     真ん中 = ゲーム / 左 = 操作・音量・全画面 / 右 = スマホのゲーム(Google Play)・MisoWorks。
+     左右は、上と下の 2 つのかたまりだけにして、間を広くあける(2026-12-28 ユーザー「文字がぎゅうぎゅう詰めに見える」。うしろに流れる名前もやめた)。
+     MisoWorks のロゴは、ゲームの中ではなくページに出す(同じ日ユーザー)。
+     窓がせまいときは、左右をしまって、下に音量と全画面だけの細い帯を出す。戦っている間は左右を暗くする -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credit Breaker</title>
+<meta name="description" content="流れてくるエンドロールの名前を撃ち壊し、弾を避けながら最後まで見届ける弾幕アクション。PC のブラウザで、無料で遊べます。">
+<link rel="canonical" href="https://misoworksstudio.github.io/credit-breaker/">
+<meta name="theme-color" content="#05060a">
+<!-- SNS でリンクを貼ったときの表示 -->
+<meta property="og:site_name" content="MisoWorks">
+<meta property="og:title" content="Credit Breaker">
+<meta property="og:description" content="流れてくるエンドロールの名前を撃ち壊し、弾を避けながら最後まで見届ける弾幕アクション。PC のブラウザで、無料で遊べます。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://misoworksstudio.github.io/credit-breaker/">
+<meta property="og:image" content="https://misoworksstudio.github.io/credit-breaker/img/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="670">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+<style>
+@font-face { font-family: "Pixel"; src: url("fonts/pixel.woff") format("woff"); font-display: block; }
+@font-face { font-family: "PixelBold"; src: url("fonts/pixel_bold.woff") format("woff"); font-display: block; }
+@font-face { font-family: "MPlus"; src: url("fonts/mplus1.woff") format("woff"); font-weight: 100 900; font-display: swap; }
+:root { --bg: #05060a; --text: #eef0f8; --sub: #9aa2c0; --dim: #6a7290; --line: #262a3a; --glow: #bff6ff; --gold: #ffd84a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 1rem/1.7 "MPlus", "Yu Gothic UI", sans-serif; }
+/* 左上の題名のロゴ(2026-12-28 ユーザー「このサイト自体がクレジットブレイカーだとわかるように」) */
+h1 { margin: 0 0 3rem; }
+h1 img { width: 16rem; max-width: 100%; display: block; }
+a { color: inherit; text-decoration: none; }
+
+#stage { position: fixed; background: var(--bg); overflow: hidden; outline: 1px solid var(--line); }
+#canvas { display: block; width: 100% !important; height: 100% !important; outline: none; }
+.side { position: fixed; top: 0; bottom: 0; overflow: hidden; transition: opacity .6s; }
+#left { left: 0; }
+#right { right: 0; }
+body.play .side { opacity: .55; }
+body.boss .side { opacity: .22; }
+body.play .side:hover, body.boss .side:hover { opacity: 1; }
+
+/* 左右とも、上と下の 2 つのかたまり。文字の大きさ(rem)は、窓の大きさに合わせて fit() が決める */
+.cast { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; margin: auto; width: 18rem; max-width: calc(100% - 40px); padding: clamp(28px, 11vh, 132px) 0; }
+section h2 { margin: 0 0 1.5rem; font: 24px/1.2 "Pixel", monospace; font-weight: 400; }
+dl { display: grid; grid-template-columns: 5rem 1fr; gap: 1.15rem 1.25rem; margin: 0; align-items: center; }
+dt { color: var(--sub); }
+dd { margin: 0; display: flex; align-items: center; gap: .6rem; min-height: 1.8rem; }
+kbd { font: 700 .8rem/1 "MPlus", sans-serif; letter-spacing: .06em; padding: .5rem .75rem; background: #11141f; border: 1px solid #4a5478; border-radius: 4px; box-shadow: 0 3px 0 #232a42; color: var(--text); }
+
+input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; height: 24px; margin: 0; background: none; cursor: pointer; --v: 80%; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(90deg, var(--glow) var(--v), #2a2e40 var(--v)); }
+input[type=range]::-moz-range-track { height: 4px; background: linear-gradient(90deg, var(--glow) var(--v), #2a2e40 var(--v)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 18px; margin-top: -7px; background: var(--text); border: 0; border-radius: 0; }
+input[type=range]::-moz-range-thumb { width: 10px; height: 18px; background: var(--text); border: 0; border-radius: 0; }
+body.mute input[type=range] { opacity: .35; }
+output { width: 2.2em; text-align: right; color: var(--sub); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.tools { display: flex; gap: .75rem; margin-top: 1.5rem; }
+button { font: inherit; font-size: .9rem; color: var(--text); background: #0b0e18; border: 1px solid #3a4260; padding: .45rem 1.1rem; cursor: pointer; }
+button:hover { border-color: var(--text); background: #161a28; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#canvas:focus-visible { outline: none; }
+
+/* スマホのゲーム。ここでは遊べないとすぐ分かるように、1 つずつ「Google Play で配信中」を付ける(2026-12-28 ユーザー「ブラウザで遊べるように見えるのはだましているみたいでいやだ」) */
+.app { display: flex; align-items: center; gap: 1.1rem; }
+.app + .app { margin-top: 1.9rem; }
+.app img { width: 4.25rem; height: 4.25rem; border-radius: 22%; display: block; flex: none; }
+.app b { display: block; font-size: 1.05rem; font-weight: 700; line-height: 1.4; }
+.app .kind { display: block; color: var(--sub); font-size: .85rem; line-height: 1.5; }
+.app .state { display: block; margin-top: .15rem; font-size: .85rem; line-height: 1.5; color: var(--sub); }
+a.app .state { color: var(--glow); }
+a.app:hover .state { text-decoration: underline; text-underline-offset: .3em; }
+.maker .logo { display: inline-block; }
+.logo img { height: 2rem; display: block; margin-left: -.15rem; }
+.logo:hover img { filter: brightness(1.3); }
+.maker .x { display: inline-block; margin-top: .9rem; color: var(--sub); font-size: .9rem; border-bottom: 1px solid #3a4260; }
+.maker .x:hover { color: var(--text); border-color: currentColor; }
+.mini { display: none; }
+
+/* 背の低い窓(ノート PC など) */
+@media (max-height: 780px) { h1 { margin-bottom: 1.9rem; } .cast { padding: 6vh 0; } dl { row-gap: .7rem; } section h2 { margin-bottom: 1.1rem; } .app + .app { margin-top: 1.4rem; } .tools { margin-top: 1.1rem; } }
+@media (max-height: 600px) { h1 { margin-bottom: 1.1rem; } .cast { padding: 20px 0; } dl { row-gap: .5rem; } section h2 { margin-bottom: .8rem; } .app + .app { margin-top: 1rem; } .tools { margin-top: .9rem; } }
+
+/* せまい窓: 右はしまう。左は、下の細い帯(音量・全画面)になる */
+body.compact #right, body.compact #left .keys, body.compact #left h2 { display: none; }
+body.compact #left { top: auto; right: 0; bottom: 0; height: 48px; width: auto !important; border: 0; border-top: 1px solid var(--line); }
+body.compact .cast { flex-direction: row; width: auto; max-width: none; padding: 0 16px; align-items: center; justify-content: center; gap: 28px; }
+body.compact .sound { display: flex; align-items: center; justify-content: center; gap: 16px; }
+body.compact dl { display: flex; gap: 8px; }
+body.compact input[type=range] { width: 90px; }
+body.compact output { display: none; }
+body.compact .tools { margin: 0; }
+body.compact button { padding: 3px 10px; white-space: nowrap; }
+body.compact .mini { display: block; }
+body.compact .mini img { height: 20px; }
+@media (max-width: 720px) { body.compact .mini { display: none; } }
+
+/* はじめる前 */
+#gate { position: absolute; inset: 0; background: var(--bg); cursor: default; }
+#gate.ready { cursor: pointer; }
+/* アイコンと文字を 1 つのかたまりとして、上下の真ん中に(2026-12-28 ユーザー)。上げる量は home.gd の PAGE_SPLASH_UP とそろえる(クリックのあと、アイコンが動かずに消えるように) */
+#gate > img { width: 100%; height: 100%; object-fit: contain; display: block; transform: translateY(-5.6%); }
+#gate .words { position: absolute; left: 0; right: 0; top: 54%; text-align: center; }
+#gate .loud { font: 24px/1.4 "Pixel", monospace; margin: 0; }
+#gate .loud i { font-style: normal; color: var(--gold); margin-right: .35em; }
+#gate .how { color: var(--sub); font-size: .85rem; margin: .3rem 0 0; }
+#gate .bar { width: 46%; height: 4px; margin: 2.2rem auto 0; background: #1c2030; }
+#gate .bar div { height: 100%; width: 0; background: var(--glow); }
+#gate.warm .bar { animation: blink 1.2s ease-in-out infinite; }
+#gate .go { display: none; margin: 1.9rem 0 0; font-size: 1.05rem; font-weight: 700; animation: blink 1.6s ease-in-out infinite; }
+#gate.ready .bar { display: none; }
+#gate.ready .go { display: block; }
+#gate.going .words { display: none; }
+@keyframes blink { 50% { opacity: .35; } }
+#stop { display: none; position: fixed; inset: 0; z-index: 5; background: var(--bg); padding: 32px; text-align: center; align-content: center; }
+#stop { justify-items: center; white-space: pre-line; }
+#again { margin-top: 1.5rem; }
+#stop img { width: 96px; height: 96px; border-radius: 20px; }
+/* スマホで開いたとき: ゲームは読み込まず、映像と「PC で遊べる」の案内だけ(2026-12-28 ユーザー「PC でプレーできるよという案内を・いい感じに」)。
+   はじめの 1 画面は、映像・題名・案内・ボタンだけ。ほかのゲームは、その下 */
+#phone { display: none; }
+body.phone { overflow-y: auto; height: auto; }
+html:has(body.phone) { overflow: visible; height: auto; font-size: 16px; }
+body.phone > *:not(#phone):not(#stop) { display: none; }
+body.phone #phone { display: block; max-width: 520px; margin: 0 auto; text-align: center; }
+#phone .first { min-height: 100svh; display: flex; flex-direction: column; padding-bottom: 28px; }
+#phone .show { position: relative; flex: 1 1 0; min-height: 200px; overflow: hidden; }
+#phone video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
+#phone .show::after { content: ""; position: absolute; inset: auto 0 -1px; height: 14%; background: linear-gradient(transparent, var(--bg)); }
+#phone .title { width: min(19rem, 78%); margin: 0 auto 1.5rem; display: block; position: relative; }
+#phone h2 { font: 24px/1.5 "Pixel", monospace; margin: 0; }
+#phone .sub { color: var(--sub); margin: .5rem 0 1.5rem; font-size: .95rem; }
+#phone .send { width: min(19rem, 78%); padding: .95rem; font-size: 1.1rem; font-weight: 700; color: var(--bg); background: var(--glow); border: 0; }
+#phone .url { display: block; margin: .9rem 0 0; color: var(--sub); font-size: .8rem; user-select: all; -webkit-user-select: all; }
+#phone .more { padding: 2.5rem 24px 3.5rem; border-top: 1px solid var(--line); }
+#phone .more h2 { margin-bottom: 1.75rem; }
+#phone .apps { display: inline-block; text-align: left; }
+#phone .maker { margin-top: 3.25rem; }
+#phone .logo img { margin: 0; }
+#phone .open { display: none; margin-top: 1.25rem; color: var(--sub); font-size: .85rem; text-decoration: underline; text-underline-offset: .3em; }
+@media (min-width: 700px) { #phone .open { display: inline-block; } }
+@media (prefers-reduced-motion: reduce) { #gate .go { animation: none; } }
+</style>
+</head>
+<body>
+<section id="phone">
+	<div class="first">
+		<div class="show"></div>
+		<img class="title" src="img/title.png" alt="Credit Breaker">
+		<h2>PC のブラウザで、遊べます</h2>
+		<p class="sub">無料・ダウンロードなし<br>キーボードで遊ぶゲームです</p>
+		<div><button type="button" class="send">PC に送る</button></div>
+		<span class="url"></span>
+		<a class="open" href="?open">キーボードをつないでいるので、このまま開く</a>
+	</div>
+	<div class="more">
+		<h2>スマホのゲーム</h2>
+		<div class="apps">
+			<a class="app" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=com.misoworks.monochro"><img src="img/monochro.png" alt=""><div><b>Monochro</b><span class="kind">記憶ゲーム</span><span class="state">Google Play で配信中</span></div></a>
+			<a class="app" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=com.misoworks.pureblocks"><img src="img/pureblocks.png" alt=""><div><b>Pure Blocks</b><span class="kind">ブロックパズル</span><span class="state">Google Play で配信中</span></div></a>
+			<div class="app"><img src="img/icon.png" alt=""><div><b>Credit Breaker</b><span class="kind">このゲームのスマホ版</span><span class="state">配信準備中</span></div></div>
+		</div>
+		<div class="maker">
+			<a class="logo" target="_blank" rel="noopener" href="https://misoworksstudio.github.io/misoworks-site/"><img src="img/misoworks.png" alt="MisoWorks"></a><br>
+			<a class="x" target="_blank" rel="noopener" href="https://misoworksstudio.github.io/misoworks-site/go/x/">新作のお知らせは X で</a>
+		</div>
+	</div>
+</section>
+<script>
+// スマホ・タブレットか(マウスのない、指で使う画面)。キーボードをつないだタブレットは「このまま開く」(?open)で遊べる
+window.__phone = !new URLSearchParams(location.search).has("open") && (matchMedia("(hover: none) and (pointer: coarse)").matches || /Android|iPhone|iPod|iPad/.test(navigator.userAgent));
+if (window.__phone) {
+	document.body.classList.add("phone");
+	const at = q => document.querySelector("#phone " + q), here = document.querySelector("link[rel=canonical]").href;
+	const v = document.createElement("video");
+	Object.assign(v, { muted: true, loop: true, autoplay: true, playsInline: true, poster: "img/phone.jpg", src: "img/phone.mp4" });
+	v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+	at(".show").append(v);
+	v.play().catch(() => {});      // 省電力のときは動かない。そのときは絵のまま
+	at(".url").textContent = here.replace(/^https:\/\/|\/$/g, "");
+	const b = at(".send");
+	if (!navigator.share) b.textContent = "リンクをコピー";
+	b.addEventListener("click", async () => {
+		if (navigator.share) { try { await navigator.share({ title: "Credit Breaker", url: here }); } catch (e) {} return; }
+		try { await navigator.clipboard.writeText(here); b.textContent = "コピーしました"; setTimeout(() => { b.textContent = "リンクをコピー"; }, 2000); }
+		catch (e) { getSelection().selectAllChildren(at(".url")); }
+	});
+}
+</script>
+<main id="stage">
+	<canvas id="canvas" tabindex="0">このブラウザでは遊べません。</canvas>
+	<div id="gate">
+		<img src="img/splash.png" alt="">
+		<div class="words">
+			<p class="loud"><i>♪</i>音が出ます</p>
+			<p class="how">音量は、<span id="where">左</span>で変えられます</p>
+			<div class="bar"><div id="bar"></div></div>
+			<p class="go">クリックして、はじめる</p>
+		</div>
+	</div>
+</main>
+
+<aside class="side" id="left">
+	<div class="cast">
+		<section class="keys">
+			<h1><img src="img/title.png" alt="Credit Breaker"></h1>
+			<h2>操作</h2>
+			<dl>
+				<dt>移動</dt><dd><kbd>←</kbd><kbd>→</kbd></dd>
+				<dt>攻撃</dt><dd><kbd>SPACE</kbd><kbd>Z</kbd></dd>
+				<dt>溜め撃ち</dt><dd>攻撃キーを長押し</dd>
+				<dt>シールド</dt><dd><kbd>SHIFT</kbd><kbd>X</kbd></dd>
+				<dt>一時停止</dt><dd><kbd>ESC</kbd></dd>
+			</dl>
+		</section>
+		<section class="sound">
+			<h2>音量</h2>
+			<dl>
+				<dt><label for="bgm">音楽</label></dt><dd><input type="range" id="bgm" min="0" max="100" step="5"><output for="bgm"></output></dd>
+				<dt><label for="se">効果音</label></dt><dd><input type="range" id="se" min="0" max="100" step="5"><output for="se"></output></dd>
+			</dl>
+			<div class="tools"><button type="button" id="mute">音を消す</button><button type="button" id="full">全画面</button></div>
+		</section>
+		<a class="logo mini" target="_blank" rel="noopener" href="https://misoworksstudio.github.io/misoworks-site/"><img src="img/misoworks.png" alt="MisoWorks"></a>
+	</div>
+</aside>
+
+<aside class="side" id="right">
+	<div class="cast">
+		<section>
+			<h2>スマホのゲーム</h2>
+			<a class="app" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=com.misoworks.monochro"><img src="img/monochro.png" alt=""><div><b>Monochro</b><span class="kind">記憶ゲーム</span><span class="state">Google Play で配信中</span></div></a>
+			<a class="app" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=com.misoworks.pureblocks"><img src="img/pureblocks.png" alt=""><div><b>Pure Blocks</b><span class="kind">ブロックパズル</span><span class="state">Google Play で配信中</span></div></a>
+			<div class="app"><img src="img/icon.png" alt=""><div><b>Credit Breaker</b><span class="kind">このゲームのスマホ版</span><span class="state">配信準備中</span></div></div>
+		</section>
+		<section class="maker">
+			<a class="logo" target="_blank" rel="noopener" href="https://misoworksstudio.github.io/misoworks-site/"><img src="img/misoworks.png" alt="MisoWorks"></a><br>
+			<a class="x" target="_blank" rel="noopener" href="https://misoworksstudio.github.io/misoworks-site/go/x/">新作のお知らせは X で</a>
+		</section>
+	</div>
+</aside>
+
+<div id="stop"><img src="img/icon.png" alt=""><p id="why"></p><button type="button" id="again" hidden>ページを開き直す</button></div>
+
+<script>
+// ---- 画面の並び: ゲームは 270×420 の形のまま、窓の高さいっぱいに。残りを左右の欄に分ける ----
+const $ = id => document.getElementById(id), body = document.body, canvas = $("canvas");
+const DOTS = [270, 420], SIDE_MIN = 300, BAR = 48;
+function fit() {
+	const W = innerWidth, H = innerHeight;
+	// ゲームの上と下は、ブラウザのバーや窓の端にくっつけない(2026-12-28 ユーザー)
+	const pad = Math.round(Math.min(36, Math.max(12, H * 0.03)));
+	let h = H - pad * 2, w = Math.floor(h * DOTS[0] / DOTS[1]);
+	const compact = (W - w) / 2 < SIDE_MIN;
+	if (compact) {
+		w = Math.min(W - 2, Math.floor((H - BAR - pad * 2) * DOTS[0] / DOTS[1]));
+		h = Math.floor(w * DOTS[1] / DOTS[0]);
+	}
+	body.classList.toggle("compact", compact);
+	if ($("where")) $("where").textContent = compact ? "下" : "左";      // はじめる前の画面にだけある
+	const x = Math.floor((W - w) / 2);
+	Object.assign($("stage").style, { left: x + "px", top: Math.floor((H - (compact ? BAR : 0) - h) / 2) + "px", width: w + "px", height: h + "px" });
+	if (!window.__phone) document.documentElement.style.fontSize = compact ? "15px" : 16 * Math.min(1.5, Math.max(1, Math.min(x / 480, H / 820))) + "px";
+	$("left").style.width = x + "px";
+	$("right").style.width = W - x - w + "px";
+	// 絵の細かさは、ゲームの 1 ドットの整数倍(ドットの大きさがそろう)。見せる大きさへは、ブラウザがなめらかに縮める
+	const n = Math.min(4, Math.max(2, Math.ceil(w * devicePixelRatio / DOTS[0] - 0.05)));
+	window.__stage = { px: [DOTS[0] * n, DOTS[1] * n], k: DOTS[0] * n / w };
+}
+addEventListener("resize", fit);
+document.addEventListener("fullscreenchange", fit);
+fit();
+
+// ---- 音量(このブラウザに覚えておく) ----
+const KEY = "creditbreaker.sound";
+let vol = { bgm: 80, se: 80, mute: false };
+try { Object.assign(vol, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+let tell = null, leave = null;
+function sound() {
+	for (const k of ["bgm", "se"]) {
+		$(k).value = vol[k];
+		$(k).style.setProperty("--v", vol[k] + "%");
+		$(k).nextElementSibling.textContent = vol[k];
+	}
+	body.classList.toggle("mute", vol.mute);
+	$("mute").textContent = vol.mute ? "音を出す" : "音を消す";
+	const amp = v => vol.mute ? 0 : (v / 100) ** 2;      // 耳には、2 乗でちょうどよく聞こえる
+	if (tell) tell(amp(vol.bgm), amp(vol.se));
+	try { localStorage.setItem(KEY, JSON.stringify(vol)); } catch (e) {}
+}
+for (const k of ["bgm", "se"]) $(k).addEventListener("input", () => { vol[k] = +$(k).value; vol.mute = false; sound(); });
+$("mute").addEventListener("click", () => { vol.mute = !vol.mute; sound(); });
+sound();
+
+// ---- 全画面(左右の欄も一緒に)。ESC はゲームの一時停止に使うので、できるブラウザでは長押しで抜ける形にする ----
+$("full").addEventListener("click", async () => {
+	if (document.fullscreenElement) return document.exitFullscreen();
+	try { await document.documentElement.requestFullscreen(); await navigator.keyboard?.lock?.(["Escape"]); } catch (e) {}
+});
+document.addEventListener("fullscreenchange", () => { $("full").textContent = document.fullscreenElement ? "全画面をやめる" : "全画面"; });
+if (!document.fullscreenEnabled) $("full").hidden = true;
+
+// ---- ゲームとのやりとり(scripts/autoload/services.gd の _join_page) ----
+window.__page = {
+	join(v, l) { tell = v; leave = l; sound(); },
+	note(s) { window.__note = s; },
+	scene(s) { body.classList.toggle("play", s === "play"); body.classList.toggle("boss", s === "boss"); },
+};
+// キーボードによっては、右の SHIFT が「どこのキーか」(code)なしで届き、Godot が取りこぼす(2026-12-28 ユーザー「右シフトでシールドはれない」)。左の SHIFT として渡し直す
+for (const type of ["keydown", "keyup"]) addEventListener(type, e => {
+	if (!e.isTrusted || e.code === "ShiftLeft" || !(e.key === "Shift" || e.keyCode === 16)) return;
+	e.preventDefault(); e.stopImmediatePropagation();
+	canvas.dispatchEvent(new KeyboardEvent(type, { key: "Shift", code: "ShiftLeft", location: 1, shiftKey: type === "keydown", repeat: e.repeat, bubbles: true }));
+}, true);
+// 欄をさわったあとも、キーがすぐゲームに届くように。ほかの窓・タブへ移ったら一時停止、見えない間は音も止める
+addEventListener("pointerup", () => setTimeout(() => canvas.focus({ preventScroll: true }), 0));
+addEventListener("blur", () => { if (leave) leave(); });
+document.addEventListener("visibilitychange", () => {
+	const c = window.__audioCtx;
+	if (document.hidden) { if (leave) leave(); setTimeout(() => { if (document.hidden && c) c.suspend(); }, 150); } else if (c) c.resume();
+});
+// 遊んでいる PC のグラフィックが止まると、Godot は英語のポップアップを出して固まる。かわりに、開き直す案内を出す(2026-12-28 ユーザーの PC で起きた)
+addEventListener("webglcontextlost", e => {
+	e.stopImmediatePropagation(); e.preventDefault();
+	window.__lost?.();
+	window.__audioCtx?.suspend();
+	$("why").textContent = "PC の画面を描くしくみが止まってしまいました。\nページを開き直すと、また遊べます。\nクリアした章は、そのまま残っています。";
+	$("again").hidden = false;
+	$("stop").style.display = "grid";
+}, true);
+$("again").addEventListener("click", () => location.reload());
+// 手元(localhost)で遊んでいるときだけ: 2 秒ごとの様子とエラーを build/pc_web.log に残す(2026-12-28 ユーザー「バズーリで落ちた」の原因さがし)。公開したページでは動かない
+if (location.hostname === "localhost") {
+	const id = Math.random().toString(36).slice(2, 6), t0 = performance.now();
+	let n = 0, last = 0, worst = 0;
+	const log = x => navigator.sendBeacon("/__log", `${id} ${((performance.now() - t0) / 1000).toFixed(0)}秒 ${x}`);
+	const f = t => { if (last) worst = Math.max(worst, t - last); last = t; n++; requestAnimationFrame(f); };
+	requestAnimationFrame(f);
+	setInterval(() => { log(`${body.className || "menu"} ${window.__note || ""} コマ${n / 2} 最長${Math.round(worst)}ms メモリ${Math.round((performance.memory?.usedJSHeapSize || 0) / 1e6)}MB${document.hidden ? " 裏" : ""}`); n = worst = 0; }, 2000);
+	addEventListener("error", e => log("エラー " + e.message + " " + (e.error?.stack || "").slice(0, 600)));
+	addEventListener("unhandledrejection", e => log("エラー " + e.reason + " " + (e.reason?.stack || "").slice(0, 600)));
+	window.__lost = () => log("*** 絵を描くしくみ(WebGL)が落ちた");
+	addEventListener("pagehide", () => log("ページを閉じた"));
+	const ce = console.error; console.error = (...a) => { log("console " + a.join(" ").slice(0, 400)); ce(...a); };
+}
+</script>
+<script>(() => {
+	try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+	const Base = window.AudioContext || window.webkitAudioContext;
+	if (!Base) return;
+	const all = [];
+	// 起動画面の曲を鳴らすため、読み込み画面でタップされた瞬間に、先に音の口を開けておく(__open)。ゲームが始まるとき、それを渡す
+	// (iPhone は、一度さわるまで音を鳴らさせない。2026-12-27 ユーザー「起動画面の音楽が鳴らない」)
+	let opened = null;
+	window.AudioContext = class extends Base { constructor(o = {}) {
+		const c = opened; opened = null;
+		if (c && c.state !== "closed" && (!o.sampleRate || o.sampleRate === c.sampleRate)) { window.__audioCtx = c; return c; }
+		super(o); all.push(this); window.__audioCtx = this;
+	} };
+	window.__open = () => {
+		try {
+			opened = new Base({ sampleRate: 44100 });
+			all.push(opened);
+			opened.resume().catch(() => {});
+			const s = opened.createBufferSource(); s.buffer = opened.createBuffer(1, 441, 44100); s.connect(opened.destination); s.start();
+		} catch (e) {}
+	};
+	const wake = () => all.forEach(c => { if (c.state !== "running" && c.state !== "closed") c.resume().catch(() => {}); });
+	["touchend", "click", "keydown"].forEach(e => window.addEventListener(e, wake, true));
+	document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+})();</script>
+
+<script>
+// ---- 曲: Godot に任せると鳴らす瞬間に固まるので、ブラウザが裏で開いておく(しくみは tools/serve_iphone.py の BGM と同じ。形は ogg のまま) ----
+(() => {
+	const buf = {}, bind = {}, bad = {}; let want = [];
+	const ctx = () => window.__audioCtx, rest = ms => new Promise(r => setTimeout(r, ms));
+	const load = async k => {
+		if (buf[k] || (bad[k] || 0) >= 3) return;
+		buf[k] = "loading";
+		try {
+			const res = await fetch("bgm/" + k + ".ogg?1798469563");
+			if (!res.ok) throw new Error("HTTP " + res.status);
+			const raw = await res.arrayBuffer();
+			while (!ctx()) await rest(100);
+			const b = await ctx().decodeAudioData(raw);
+			if (want.includes(k)) buf[k] = b; else delete buf[k];
+		} catch (e) {
+			bad[k] = (bad[k] || 0) + 1;
+			console.warn("曲を開けませんでした", k, e);
+			await rest(3000);
+			delete buf[k];
+		}
+	};
+	window.__bgm = {
+		keep(list) { want = list; for (const k in buf) if (!list.includes(k) && buf[k] !== "loading") delete buf[k]; list.forEach(load); },
+		ready(k) { if (!want.includes(k)) want.push(k); if (!buf[k]) load(k); return buf[k] instanceof AudioBuffer; },
+		bind(id, k, loop) { bind[id] = { k, loop }; },
+		of(id) { const b = bind[id]; return b && buf[b.k] instanceof AudioBuffer ? buf[b.k] : null; },
+		loops(id) { return !!(bind[id] && bind[id].loop); },
+	};
+})();
+</script>
+<script src="index.js"></script>
+<script>
+(() => {
+	const stop = text => { $("why").innerText = text; $("stop").style.display = "grid"; };
+	if (window.__phone) return;      // スマホでは案内だけ(ゲームは読み込まない)
+	if (typeof Engine === "undefined") return stop("ゲームを読み込めませんでした。\nページを開き直してみてください。");
+	const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3553812,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const missing = Engine.getMissingFeatures({ threads: false });
+	if (missing.length) return stop("このブラウザでは遊べませんでした。\nChrome か Edge か Firefox の新しい版で開いてください。");
+	// 手元での確認用: ?dev=--start=boss:tech,--bot (localhost だけ)
+	const dev = location.hostname === "localhost" && new URLSearchParams(location.search).get("dev");
+	if (dev) config.args = ["--", ...dev.split(" ")];
+	const engine = new Engine(config), gate = $("gate");
+	// はじめて開いたときは、絵を描く部品の組み立てに数秒かかって画面が固まる。それをクリックの前(読み込みのうち)に済ませるため、
+	// ゲームを最初のコマの手前まで起こしておき、コマを進めるのを、クリックされるまで止めておく
+	const raf = window.requestAnimationFrame.bind(window), held = [];
+	let hold = true;
+	window.requestAnimationFrame = f => hold ? held.push(f) : raf(f);
+	const ready = () => {
+		gate.classList.add("ready");
+		const go = e => {
+			if (e.type === "click" ? !gate.contains(e.target) : !["Space", "Enter"].includes(e.code)) return;
+			e.preventDefault(); e.stopImmediatePropagation();      // このキーで、題名の画面まで飛ばさないように
+			removeEventListener("click", go, true); removeEventListener("keydown", go, true);
+			gate.classList.add("going");
+			window.__audioCtx?.resume();
+			hold = false;
+			held.splice(0).forEach(f => raf(f));
+			canvas.focus();
+			raf(() => raf(() => raf(() => gate.remove())));
+		};
+		addEventListener("click", go, true); addEventListener("keydown", go, true);
+	};
+	window.__bgm.keep(["title"]);
+	engine.startGame({ onProgress(now, total) {
+		const k = total > 0 ? now / total : 0;
+		$("bar").style.width = k * 100 + "%";
+		gate.classList.toggle("warm", k >= 1);
+	} })
+		.then(ready)
+		.catch(e => { console.error(e); stop("ゲームを読み込めませんでした。\nページを開き直してみてください。"); });
+})();
+</script>
+</body>
+</html>
+
