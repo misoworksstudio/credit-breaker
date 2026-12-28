@@ -55,6 +55,8 @@ dt { color: var(--sub); }
 dd { margin: 0; display: flex; align-items: center; gap: .6rem; min-height: 1.8rem; }
 kbd { font: 700 .8rem/1 "MPlus", sans-serif; letter-spacing: .06em; padding: .5rem .75rem; background: #11141f; border: 1px solid #4a5478; border-radius: 4px; box-shadow: 0 3px 0 #232a42; color: var(--text); }
 
+.note { margin: 1.1rem 0 2rem; color: var(--sub); font-size: .85rem; }
+
 input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; height: 24px; margin: 0; background: none; cursor: pointer; --v: 80%; }
 input[type=range]::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(90deg, var(--glow) var(--v), #2a2e40 var(--v)); }
 input[type=range]::-moz-range-track { height: 4px; background: linear-gradient(90deg, var(--glow) var(--v), #2a2e40 var(--v)); }
@@ -213,12 +215,13 @@ if (window.__phone) {
 			<h1><img src="img/title.png" alt="Credit Breaker"></h1>
 			<h2>操作</h2>
 			<dl>
-				<dt>移動</dt><dd><kbd>←</kbd><kbd>→</kbd></dd>
+				<dt>移動</dt><dd><kbd>←</kbd><kbd>→</kbd><kbd>A</kbd><kbd>D</kbd></dd>
 				<dt>攻撃</dt><dd><kbd>SPACE</kbd><kbd>Z</kbd></dd>
 				<dt>溜め撃ち</dt><dd>攻撃キーを長押し</dd>
 				<dt>シールド</dt><dd><kbd>SHIFT</kbd><kbd>X</kbd></dd>
 				<dt>一時停止</dt><dd><kbd>ESC</kbd></dd>
 			</dl>
+			<p class="note">章をクリアすると、自動で保存されます</p>
 		</section>
 		<section class="sound">
 			<h2>音量</h2>
@@ -386,7 +389,7 @@ if (location.hostname === "localhost") {
 		if (buf[k] || (bad[k] || 0) >= 3) return;
 		buf[k] = "loading";
 		try {
-			const res = await fetch("bgm/" + k + ".ogg?1798469563");
+			const res = await fetch("bgm/" + k + ".ogg?1798471700");
 			if (!res.ok) throw new Error("HTTP " + res.status);
 			const raw = await res.arrayBuffer();
 			while (!ctx()) await rest(100);
@@ -414,7 +417,7 @@ if (location.hostname === "localhost") {
 	const stop = text => { $("why").innerText = text; $("stop").style.display = "grid"; };
 	if (window.__phone) return;      // スマホでは案内だけ(ゲームは読み込まない)
 	if (typeof Engine === "undefined") return stop("ゲームを読み込めませんでした。\nページを開き直してみてください。");
-	const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3553812,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3554196,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 	const missing = Engine.getMissingFeatures({ threads: false });
 	if (missing.length) return stop("このブラウザでは遊べませんでした。\nChrome か Edge か Firefox の新しい版で開いてください。");
 	// 手元での確認用: ?dev=--start=boss:tech,--bot (localhost だけ)
