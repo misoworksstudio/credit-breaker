@@ -413,7 +413,7 @@ if (location.hostname === "localhost") {
 		if (buf[k] || (bad[k] || 0) >= 3) return;
 		buf[k] = "loading";
 		try {
-			const res = await fetch("bgm/" + k + ".ogg?1798512188");
+			const res = await fetch("bgm/" + k + ".ogg?1798516508");
 			if (!res.ok) throw new Error("HTTP " + res.status);
 			const raw = await res.arrayBuffer();
 			while (!ctx()) await rest(100);
@@ -441,7 +441,7 @@ if (location.hostname === "localhost") {
 	const stop = text => { $("why").innerText = text; $("stop").style.display = "grid"; };
 	if (window.__phone) return;      // スマホでは案内だけ(ゲームは読み込まない)
 	if (typeof Engine === "undefined") return stop("ゲームを読み込めませんでした。\nページを開き直してみてください。");
-	const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3562596,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3564916,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 	const missing = Engine.getMissingFeatures({ threads: false });
 	if (missing.length) return stop("このブラウザでは遊べませんでした。\nChrome か Edge か Firefox の新しい版で開いてください。");
 	// 手元での確認用: ?dev=--start=boss:tech,--bot (localhost だけ)
