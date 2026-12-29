@@ -413,7 +413,7 @@ if (location.hostname === "localhost") {
 		if (buf[k] || (bad[k] || 0) >= 3) return;
 		buf[k] = "loading";
 		try {
-			const res = await fetch("bgm/" + k + ".ogg?1798516508");
+			const res = await fetch("bgm/" + k + ".ogg?1798516642");
 			if (!res.ok) throw new Error("HTTP " + res.status);
 			const raw = await res.arrayBuffer();
 			while (!ctx()) await rest(100);
