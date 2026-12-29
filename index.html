@@ -256,6 +256,7 @@ if (window.__phone) {
 // ---- 画面の並び: ゲームは 270×420 の形のまま、窓の高さいっぱいに。残りを左右の欄に分ける ----
 const $ = id => document.getElementById(id), body = document.body, canvas = $("canvas");
 const DOTS = [270, 420], SIDE_MIN = 300, BAR = 48;
+let coarse = 0;      // 絵の細かさを何段下げているか(重い PC だけ。下の「重い PC のための自動調整」)
 function fit() {
 	const W = innerWidth, H = innerHeight;
 	// ゲームの上と下は、ブラウザのバーや窓の端にくっつけない(2026-12-28 ユーザー)
@@ -274,7 +275,8 @@ function fit() {
 	$("left").style.width = x + "px";
 	$("right").style.width = W - x - w + "px";
 	// 絵の細かさは、ゲームの 1 ドットの整数倍(ドットの大きさがそろう)。見せる大きさへは、ブラウザがなめらかに縮める
-	const n = Math.min(4, Math.max(2, Math.ceil(w * devicePixelRatio / DOTS[0] - 0.05)));
+	const best = Math.min(4, Math.max(2, Math.ceil(w * devicePixelRatio / DOTS[0] - 0.05))), n = Math.max(2, best - coarse);
+	window.__fine = { best, n };
 	window.__stage = { px: [DOTS[0] * n, DOTS[1] * n], k: DOTS[0] * n / w };
 }
 addEventListener("resize", fit);
@@ -322,6 +324,28 @@ for (const type of ["keydown", "keyup"]) addEventListener(type, e => {
 	e.preventDefault(); e.stopImmediatePropagation();
 	canvas.dispatchEvent(new KeyboardEvent(type, { key: "Shift", code: "ShiftLeft", location: 1, shiftKey: type === "keydown", repeat: e.repeat, bubbles: true }));
 }, true);
+// ---- 重い PC のための自動調整(2026-12-29 ユーザー「低スペックPCでも遊べるゲームになってほしい」) ----
+// 遊んでいる間に 1 秒 48 コマを下回り続けたら、絵の細かさを 1 段だけ下げてみる(4 倍 → 3 倍 → 2 倍。ドットの形・並びは同じ)。
+// それで速くならなければ、絵の細かさのせいではないので元に戻し、もう下げない。ふつうの PC では何も起きない
+{
+	let n = 0, t0 = 0, slow = 0, before = 0, off = false;
+	const step = t => {
+		requestAnimationFrame(step);
+		n++;
+		if (off || document.hidden || !document.hasFocus() || !/\b(play|boss)\b/.test(body.className)) { n = 0; t0 = t; slow = 0; return; }
+		if (t - t0 < 2000) return;
+		const fps = n * 1000 / (t - t0);
+		n = 0; t0 = t;
+		if (before) {
+			if (before > 1000) before -= 1000;      // 切り替えた直後の 2 秒は数えない
+			else { if (fps < before * 1.12) { coarse--; off = true; fit(); } before = 0; slow = 0; }
+			return;
+		}
+		slow = fps < 48 ? slow + 1 : 0;
+		if (slow >= 3 && __fine.n > 2) { coarse++; before = 1000 + fps; fit(); }
+	};
+	requestAnimationFrame(step);
+}
 // 欄をさわったあとも、キーがすぐゲームに届くように。ほかの窓・タブへ移ったら一時停止、見えない間は音も止める
 addEventListener("pointerup", () => setTimeout(() => canvas.focus({ preventScroll: true }), 0));
 addEventListener("blur", () => { if (leave) leave(); });
@@ -389,7 +413,7 @@ if (location.hostname === "localhost") {
 		if (buf[k] || (bad[k] || 0) >= 3) return;
 		buf[k] = "loading";
 		try {
-			const res = await fetch("bgm/" + k + ".ogg?1798471700");
+			const res = await fetch("bgm/" + k + ".ogg?1798512188");
 			if (!res.ok) throw new Error("HTTP " + res.status);
 			const raw = await res.arrayBuffer();
 			while (!ctx()) await rest(100);
@@ -417,7 +441,7 @@ if (location.hostname === "localhost") {
 	const stop = text => { $("why").innerText = text; $("stop").style.display = "grid"; };
 	if (window.__phone) return;      // スマホでは案内だけ(ゲームは読み込まない)
 	if (typeof Engine === "undefined") return stop("ゲームを読み込めませんでした。\nページを開き直してみてください。");
-	const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3554196,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3562596,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 	const missing = Engine.getMissingFeatures({ threads: false });
 	if (missing.length) return stop("このブラウザでは遊べませんでした。\nChrome か Edge か Firefox の新しい版で開いてください。");
 	// 手元での確認用: ?dev=--start=boss:tech,--bot (localhost だけ)
@@ -428,7 +452,8 @@ if (location.hostname === "localhost") {
 	// ゲームを最初のコマの手前まで起こしておき、コマを進めるのを、クリックされるまで止めておく
 	const raf = window.requestAnimationFrame.bind(window), held = [];
 	let hold = true;
-	window.requestAnimationFrame = f => hold ? held.push(f) : raf(f);
+	// ほかの窓を見ている間は、コマを 3 分の 1 に減らして PC を休ませる(ゲームは一時停止している)
+	window.requestAnimationFrame = f => hold ? held.push(f) : document.hasFocus() ? raf(f) : raf(() => raf(() => raf(f)));
 	const ready = () => {
 		gate.classList.add("ready");
 		const go = e => {
