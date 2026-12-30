@@ -113,9 +113,13 @@ body.compact .mini img { height: 20px; }
 #gate .loud { font: 24px/1.4 "Pixel", monospace; margin: 0; }
 #gate .loud i { font-style: normal; color: var(--gold); margin-right: .35em; }
 #gate .how { color: var(--sub); font-size: .85rem; margin: .3rem 0 0; }
-#gate .bar { width: 46%; height: 4px; margin: 2.2rem auto 0; background: #1c2030; }
-#gate .bar div { height: 100%; width: 0; background: var(--glow); }
-#gate.warm .bar { animation: blink 1.2s ease-in-out infinite; }
+/* 読み込みのバー(2026-12-30 ユーザー「何もないように見えてるよ」)。ダウンロードで 7 割まで、そのあとの組み立ての間は残りをゆっくり進める。
+   組み立て中はページの処理が止まるので、止まっていても動く transform で伸ばす */
+#gate .bar { width: 56%; height: 6px; margin: 1.9rem auto 0; background: #2a3150; overflow: hidden; }
+#gate .bar div { height: 100%; background: var(--glow); transform: scaleX(0); transform-origin: left; transition: transform .25s linear; }
+#gate.warm .bar div { transition: transform 9s cubic-bezier(.2, .6, .4, 1); }
+#gate .now { margin: .6rem 0 0; font-size: .9rem; color: var(--sub); font-variant-numeric: tabular-nums; }
+#gate.ready .now { display: none; }
 #gate .go { display: none; margin: 1.9rem 0 0; font-size: 1.05rem; font-weight: 700; animation: blink 1.6s ease-in-out infinite; }
 #gate.ready .bar { display: none; }
 #gate.ready .go { display: block; }
@@ -204,6 +208,7 @@ if (window.__phone) {
 			<p class="loud"><i>♪</i>音が出ます</p>
 			<p class="how">音量は、<span id="where">左</span>で変えられます</p>
 			<div class="bar"><div id="bar"></div></div>
+			<p class="now" id="now">読み込み中…</p>
 			<p class="go">クリックして、はじめる</p>
 		</div>
 	</div>
@@ -415,7 +420,7 @@ if (location.hostname === "localhost") {
 	const dead = k => (bad[k] || 0) >= 3;
 	const get = k => file[k] ? Promise.resolve() : coming[k] ||= (async () => {
 		try {
-			const res = await fetch("bgm/" + k + ".ogg?1798599112");
+			const res = await fetch("bgm/" + k + ".ogg?1798599795");
 			if (!res.ok) throw new Error("HTTP " + res.status);
 			file[k] = await res.arrayBuffer();
 		} finally { delete coming[k]; }
@@ -480,7 +485,8 @@ if (location.hostname === "localhost") {
 		resume() { return quiet ? Promise.resolve() : super.resume(); }
 	};
 	// ほかの窓を見ている間は、コマを 3 分の 1 に減らして PC を休ませる(ゲームは一時停止している)
-	window.requestAnimationFrame = f => hold ? held.push(f) : document.hasFocus() ? raf(f) : raf(() => raf(() => raf(f)));
+	// 読み込みの進み具合を知らせる処理(animateProgress)だけは止めない(止めると、バーがずっと空のままになる)
+	window.requestAnimationFrame = f => f.name === "animateProgress" ? raf(f) : hold ? held.push(f) : document.hasFocus() ? raf(f) : raf(() => raf(() => raf(f)));
 	// 音の口は、クリックのあと動き出すまでに少しかかる。ほんとうに動き出してから画面を始める(はじまりの曲と絵を、頭からそろえる)。
 	// 音が出せない PC では、0.8 秒で先に進む
 	const sounding = async () => {
@@ -511,8 +517,9 @@ if (location.hostname === "localhost") {
 	let rest = false;
 	engine.startGame({ onProgress(now, total) {
 		const k = total > 0 ? now / total : 0;
-		$("bar").style.width = k * 100 + "%";
 		gate.classList.toggle("warm", k >= 1);
+		$("bar").style.transform = `scaleX(${k < 1 ? k * .7 : .97})`;
+		$("now").textContent = k < 1 ? `読み込み中… ${Math.floor(k * 100)}%` : "もうすぐ始められます…";
 		if (k >= 1 && !rest) { rest = true; window.__bgm.all(); }      // 本体が届いたら、組み立てている間に、ほかの曲も読み始める
 	} })
 		// はじまりの曲の用意ができてから「クリックしてはじめる」を出す(2026-12-30 ユーザー「オープニングだから万全の状態で流したい」)
