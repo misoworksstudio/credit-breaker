@@ -409,13 +409,13 @@ if (location.hostname === "localhost") {
 // 2 段に分ける(2026-12-29 ユーザー「最初にボス戦すると音楽が遅れる」): ①ファイルは、ゲームが始められるようになったら、裏で全曲ダウンロードしておく(約 25MB)
 // ②鳴らせる形に開くのは、もうすぐ鳴らす曲だけ(1 曲で約 50MB のメモリを使うので、全部は開かない)
 (() => {
-	const SONGS = ["home", "tutorial", "stage", "boss_tech", "boss_art", "boss_audio", "boss_production", "boss_marketing", "boss_director", "title", "clear"];
+	const SONGS = ["tutorial", "home", "stage", "boss_tech", "boss_art", "boss_audio", "boss_production", "boss_marketing", "boss_director", "title", "clear"];
 	const file = {}, coming = {}, buf = {}, bind = {}, bad = {}; let want = [], busy = false;
 	const ctx = () => window.__audioCtx, rest = ms => new Promise(r => setTimeout(r, ms));
 	const dead = k => (bad[k] || 0) >= 3;
 	const get = k => file[k] ? Promise.resolve() : coming[k] ||= (async () => {
 		try {
-			const res = await fetch("bgm/" + k + ".ogg?1798548247");
+			const res = await fetch("bgm/" + k + ".ogg?1798599112");
 			if (!res.ok) throw new Error("HTTP " + res.status);
 			file[k] = await res.arrayBuffer();
 		} finally { delete coming[k]; }
@@ -429,8 +429,8 @@ if (location.hostname === "localhost") {
 		if (busy) return;
 		busy = true;
 		for (let k; k = want.find(k => file[k] && !buf[k] && !dead(k));) try {
-			while (!ctx()) await rest(100);
-			const b = await ctx().decodeAudioData(file[k].slice(0));
+			// ゲームの音の口ができる前(読み込みのうち)でも開けるように、専用の口で開く(はじまりの曲を、クリックの前に用意しておくため)
+			const b = await (ctx() || new OfflineAudioContext(2, 1, 44100)).decodeAudioData(file[k].slice(0));
 			if (want.includes(k)) buf[k] = b;
 		} catch (e) { failed(k, e); }
 		busy = false;
@@ -445,6 +445,10 @@ if (location.hostname === "localhost") {
 		keep(list) { want = list; for (const k in buf) if (!list.includes(k)) delete buf[k]; list.forEach(load); },
 		ready(k) { if (want[0] !== k && !buf[k]) { want = [k, ...want.filter(w => w !== k)]; load(k); } return !!buf[k]; },
 		dead,
+		// 曲を鳴らせるようになるまで待つ(長くても ms ミリ秒。読めないと分かったら待たない)
+		async until(k, ms) { for (const end = performance.now() + ms; want.includes(k) && !buf[k] && !dead(k) && performance.now() < end;) await rest(30); },
+		// もうすぐ鳴らす曲が全部開くまで待つ(長くても ms ミリ秒)
+		async settle(ms) { for (const end = performance.now() + ms; want.some(k => !buf[k] && !dead(k)) && performance.now() < end;) await rest(30); },
 		bind(id, k, loop) { bind[id] = { k, loop }; },
 		of(id) { const b = bind[id]; return b && buf[b.k] || null; },
 		loops(id) { return !!(bind[id] && bind[id].loop); },
@@ -457,7 +461,7 @@ if (location.hostname === "localhost") {
 	const stop = text => { $("why").innerText = text; $("stop").style.display = "grid"; };
 	if (window.__phone) return;      // スマホでは案内だけ(ゲームは読み込まない)
 	if (typeof Engine === "undefined") return stop("ゲームを読み込めませんでした。\nページを開き直してみてください。");
-	const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3565972,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3575600,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 	const missing = Engine.getMissingFeatures({ threads: false });
 	if (missing.length) return stop("このブラウザでは遊べませんでした。\nChrome か Edge か Firefox の新しい版で開いてください。");
 	// 手元での確認用: ?dev=--start=boss:tech,--bot (localhost だけ)
@@ -467,9 +471,26 @@ if (location.hostname === "localhost") {
 	// はじめて開いたときは、絵を描く部品の組み立てに数秒かかって画面が固まる。それをクリックの前(読み込みのうち)に済ませるため、
 	// ゲームを最初のコマの手前まで起こしておき、コマを進めるのを、クリックされるまで止めておく
 	const raf = window.requestAnimationFrame.bind(window), held = [];
-	let hold = true;
+	let hold = true, quiet = true;
+	// はじまりの曲が、クリックの前に裏で進まないように、クリックされるまで音の口を止めておく
+	// (よく遊ぶ人のブラウザは、クリックの前でも音を許す。ほかの所をさわったときも、音が起きてしまう)
+	const Sound = window.AudioContext;
+	if (Sound) window.AudioContext = class extends Sound {
+		constructor(o) { super(o); if (quiet) this.suspend().catch(() => {}); }
+		resume() { return quiet ? Promise.resolve() : super.resume(); }
+	};
 	// ほかの窓を見ている間は、コマを 3 分の 1 に減らして PC を休ませる(ゲームは一時停止している)
 	window.requestAnimationFrame = f => hold ? held.push(f) : document.hasFocus() ? raf(f) : raf(() => raf(() => raf(f)));
+	// 音の口は、クリックのあと動き出すまでに少しかかる。ほんとうに動き出してから画面を始める(はじまりの曲と絵を、頭からそろえる)。
+	// 音が出せない PC では、0.8 秒で先に進む
+	const sounding = async () => {
+		const c = window.__audioCtx;
+		quiet = false;
+		if (!c) return;
+		c.resume().catch(() => {});
+		const end = performance.now() + 800, from = c.currentTime;
+		while (performance.now() < end && !(c.state === "running" && c.currentTime > from + .05)) await new Promise(r => setTimeout(r, 10));
+	};
 	const ready = () => {
 		gate.classList.add("ready");
 		const go = e => {
@@ -477,21 +498,27 @@ if (location.hostname === "localhost") {
 			e.preventDefault(); e.stopImmediatePropagation();      // このキーで、題名の画面まで飛ばさないように
 			removeEventListener("click", go, true); removeEventListener("keydown", go, true);
 			gate.classList.add("going");
-			window.__audioCtx?.resume();
-			hold = false;
-			held.splice(0).forEach(f => raf(f));
 			canvas.focus();
-			raf(() => raf(() => raf(() => gate.remove())));
+			sounding().then(() => {
+				hold = false;
+				held.splice(0).forEach(f => raf(f));
+				raf(() => raf(() => raf(() => gate.remove())));
+			});
 		};
 		addEventListener("click", go, true); addEventListener("keydown", go, true);
 	};
 	window.__bgm.keep(["title"]);
+	let rest = false;
 	engine.startGame({ onProgress(now, total) {
 		const k = total > 0 ? now / total : 0;
 		$("bar").style.width = k * 100 + "%";
 		gate.classList.toggle("warm", k >= 1);
+		if (k >= 1 && !rest) { rest = true; window.__bgm.all(); }      // 本体が届いたら、組み立てている間に、ほかの曲も読み始める
 	} })
-		.then(() => { ready(); window.__bgm.all(); })
+		// はじまりの曲の用意ができてから「クリックしてはじめる」を出す(2026-12-30 ユーザー「オープニングだから万全の状態で流したい」)
+		.then(() => window.__bgm.until("title", 15000))
+		.then(() => window.__bgm.settle(3000))      // 次の画面の曲も、できるだけここで(回線が遅いときは 3 秒で先に進む)
+		.then(ready)
 		.catch(e => { console.error(e); stop("ゲームを読み込めませんでした。\nページを開き直してみてください。"); });
 })();
 </script>
