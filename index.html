@@ -356,6 +356,68 @@ document.addEventListener("visibilitychange", () => {
 	if (document.hidden) { if (leave) leave(); setTimeout(() => { if (document.hidden && c) c.suspend(); }, 150); } else if (c) c.resume();
 });
 // 遊んでいる PC のグラフィックが止まると、Godot は英語のポップアップを出して固まる。かわりに、開き直す案内を出す(2026-12-28 ユーザーの PC で起きた)
+// GPU の入れ物(形を送るためのもの)を、捨てずに使い回す。
+// もとの作りは、形を描くたびに入れ物を作って、次のコマで捨てる(創一郎の大技で 1 秒に約 480 個)。Intel の古いドライバは、これが続くと
+// 捨てたものを読みに行って止まることがあるらしく、いちばん激しい場面で画面ごと落ちた(2026-12-30 ユーザー「律歌フェーズの必殺技でサイトが落ちた」。12/28 のミレイユも同じ記録)
+// 捨てる代わりに取っておき、0.12 秒たって GPU が使い終わったころに、同じ大きさのものとして渡し直す。見た目は変わらない。
+// index.js の _emscripten_glGenBuffers から呼ばれる(build_pc_web.py の KEEP)。gl は描く口・GL は番号と入れ物の表
+window.__keepBuffers = (gl, GL) => {
+	gl.__kept = true;
+	const VERTEX = 34962, INDEX = 34963, STATIC = 35044, BIG = 1 << 17, ALL = 16 << 20, REST = 120;
+	const own = n => gl[n].bind(gl);
+	const drop = own("deleteBuffer"), create = own("createBuffer"), bind = own("bindBuffer"), fill = own("bufferData"), part = own("bufferSubData");
+	const free = new Map(), now = { [VERTEX]: null, [INDEX]: null };
+	let bytes = 0;
+	gl.createBuffer = () => { const b = create(); if (b) b.__new = []; return b; };
+	gl.bindBuffer = (t, b) => { if (t in now) now[t] = b; bind(t, b); };
+	const vao = own("bindVertexArray");
+	gl.bindVertexArray = v => { now[INDEX] = null; if (now[VERTEX]?.__new?.length) now[VERTEX].__new = null; vao(v); };
+	// Godot は、中身を入れる前に読み方を決める。覚えておいて、取り替えたら付け直す(__new = まだ中身のない入れ物の、読み方の並び)
+	for (const n of ["vertexAttribPointer", "vertexAttribIPointer"]) {
+		const f = own(n);
+		gl[n] = (...a) => { now[VERTEX]?.__new?.push(() => f(...a)); f(...a); };
+	}
+	gl.bufferData = (t, from, usage, at, len) => {
+		let b = now[t];
+		const plain = typeof from === "number", size = plain ? from : len;
+		if (b && usage === STATIC && size > 0 && size <= BIG) {
+			if (b.__new && !b.__cap && GL.buffers[b.name] === b) {
+				let cap = 256;
+				while (cap < size) cap *= 2;
+				const list = free.get(t + cap * 65536);
+				if (list?.length && performance.now() - list[0].__at > REST) {
+					const old = list.shift(), id = b.name;
+					bytes -= cap;
+					old.name = id;
+					GL.buffers[id] = old;
+					bind(t, now[t] = old);
+					if (t === VERTEX) b.__new.forEach(f => f());
+					b.name = 0;
+					drop(b);      // まだ中身のない、名前だけの入れ物
+					b = old;
+				} else fill(t, cap, usage);
+				b.__cap = cap;
+				b.__kind = t;
+				b.__new = null;
+			}
+			if (b.__cap >= size) {
+				if (!plain) part(t, 0, from, at, len);
+				return;
+			}
+		}
+		if (b) { b.__cap = 0; b.__new = null; }
+		plain ? fill(t, from, usage) : fill(t, from, usage, at, len);
+	};
+	gl.deleteBuffer = b => {
+		if (!b?.__cap || bytes + b.__cap > ALL) return drop(b);
+		if (now[VERTEX] === b) bind(VERTEX, now[VERTEX] = null);
+		if (now[INDEX] === b) bind(INDEX, now[INDEX] = null);
+		b.__at = performance.now();
+		bytes += b.__cap;
+		const k = b.__kind + b.__cap * 65536;
+		free.has(k) ? free.get(k).push(b) : free.set(k, [b]);
+	};
+};
 addEventListener("webglcontextlost", e => {
 	e.stopImmediatePropagation(); e.preventDefault();
 	window.__lost?.();
@@ -417,7 +479,7 @@ if (location.hostname === "localhost") {
 	const dead = k => (bad[k] || 0) >= 3;
 	const get = k => file[k] ? Promise.resolve() : coming[k] ||= (async () => {
 		try {
-			const res = await fetch("bgm/" + k + ".ogg?1798637600");
+			const res = await fetch("bgm/" + k + ".ogg?1798639709");
 			if (!res.ok) throw new Error("HTTP " + res.status);
 			file[k] = await res.arrayBuffer();
 		} finally { delete coming[k]; }
