@@ -8,7 +8,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Credit Breaker</title>
+<title>Credit Breaker | MisoWorks</title>
 <meta name="description" content="流れてくるエンドロールの名前を撃ち壊し、弾を避けながら最後まで見届ける弾幕アクション。PC のブラウザで、無料で遊べます。">
 <link rel="canonical" href="https://misoworksstudio.github.io/credit-breaker/">
 <meta name="theme-color" content="#05060a">
@@ -479,7 +479,7 @@ if (location.hostname === "localhost") {
 	const dead = k => (bad[k] || 0) >= 3;
 	const get = k => file[k] ? Promise.resolve() : coming[k] ||= (async () => {
 		try {
-			const res = await fetch("bgm/" + k + ".ogg?1798677889");
+			const res = await fetch("bgm/" + k + ".ogg?1798678402");
 			if (!res.ok) throw new Error("HTTP " + res.status);
 			file[k] = await res.arrayBuffer();
 		} finally { delete coming[k]; }
